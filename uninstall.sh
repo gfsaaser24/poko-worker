@@ -17,12 +17,19 @@ if [[ -n "$runs" ]]; then
   $DOCKER rm -f $runs >/dev/null
 fi
 
-read -rp "Also delete Poko's worker image (about 3 GB)? [y/N] " answer </dev/tty || answer=""
-if [[ "$answer" =~ ^[Yy] ]]; then
+# Without a terminal to ask in (or POKO_REMOVE_ALL=1), the image and settings are kept (or removed).
+ask_yes() {
+  local answer=""
+  if [[ "${POKO_REMOVE_ALL:-}" == "1" ]]; then return 0; fi
+  { : </dev/tty; } 2>/dev/null || return 1
+  read -rp "$1 [y/N] " answer </dev/tty || return 1
+  [[ "$answer" =~ ^[Yy] ]]
+}
+
+if ask_yes "Also delete Poko's worker image (about 3 GB)?"; then
   $DOCKER image ls --format '{{.Repository}}:{{.Tag}}' | grep '/poko-worker:' | xargs -r $DOCKER image rm >/dev/null || true
 fi
-read -rp "Delete $DIR with its settings and key? [y/N] " answer </dev/tty || answer=""
-if [[ "$answer" =~ ^[Yy] ]]; then
+if ask_yes "Delete $DIR with its settings and key?"; then
   rm -rf "$DIR"
 fi
 echo "Poko's runner is removed. Remove the machine in Poko → Settings → Machines too."

@@ -134,9 +134,14 @@ for _ in $(seq 1 30); do
     ok "The runner is up on port ${POKO_PORT}."
     echo
     echo "  It shows as Online in Poko → Settings → Machines within a minute."
-    echo "  Poko rings this machine at the address you typed there. If you use a firewall, allow"
-    echo "  TCP port ${POKO_PORT} (for example: sudo ufw allow ${POKO_PORT}/tcp). Videos still start"
-    echo "  without it, up to 20 seconds later."
+    if [[ "${POKO_BIND:-0.0.0.0}" == "127.0.0.1" ]]; then
+      echo "  It listens on 127.0.0.1:${POKO_PORT} only: point your domain's proxy (nginx, Caddy) at it,"
+      echo "  and use that domain as the address in Poko."
+    else
+      echo "  Poko rings this machine at the address you typed there. If you use a firewall, allow"
+      echo "  TCP port ${POKO_PORT} (for example: sudo ufw allow ${POKO_PORT}/tcp). Videos still start"
+      echo "  without it, up to 20 seconds later."
+    fi
     echo
     echo "  Logs:      cd $DIR && $DOCKER compose logs -f"
     echo "  Settings:  $DIR/.env, then: $DOCKER compose up -d"
