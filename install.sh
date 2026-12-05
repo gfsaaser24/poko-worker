@@ -29,11 +29,19 @@ if [[ "$(id -u)" -ne 0 ]]; then
   SUDO="sudo"
 fi
 
+# A terminal to ask in: stdin, or /dev/tty when the script itself came in on stdin.
+have_tty() { [[ -t 0 ]] || { : </dev/tty; } 2>/dev/null; }
+
 ask() {
-  # ask VAR "Question" default [secret]
+  # ask VAR "Question" default [secret]: keeps VAR when it's set; with no terminal, takes the default.
   local var="$1" question="$2" default="${3:-}" secret="${4:-}" answer
   if [[ -n "${!var:-}" ]]; then return; fi
-  [[ -t 0 || -e /dev/tty ]] || die "Set $var first, or download the script and run it with bash install.sh."
+  if ! have_tty; then
+    [[ -n "$default" ]] || die "There's no terminal to ask for $var here. Set it first, for example: $var=… bash install.sh"
+    printf -v "$var" '%s' "$default"
+    info "$var=$default (the default)"
+    return
+  fi
   if [[ -n "$secret" ]]; then
     read -rsp "$question: " answer </dev/tty; echo
   else
