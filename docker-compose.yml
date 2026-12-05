@@ -1,0 +1,33 @@
+# Poko's runner on your own server (github.com/kushalpoddar/poko-worker).
+# install.sh writes .env next to this file; then: docker compose up -d
+#
+# The runner is one small container. Each video runs in its own container of the same image,
+# which the runner starts through Docker and removes when the video is done. It only ever touches
+# containers labelled poko.managed, so your other services on this machine are left alone.
+
+name: poko
+
+services:
+  runner:
+    image: ${POKO_WORKER_IMAGE:-ghcr.io/kushalpoddar/ai-ads/poko-worker:latest}
+    container_name: poko-runner
+    command: ["runner"]
+    pull_policy: always
+    restart: unless-stopped
+    # Not root: it reaches Docker through the socket's group (DOCKER_GID, set by install.sh).
+    user: "10001:10001"
+    group_add:
+      - "${DOCKER_GID:?Run install.sh first: it sets DOCKER_GID}"
+    env_file: .env
+    ports:
+      # Poko rings this address to start videos at once (nothing secret is sent to it). Behind your
+      # own nginx or Caddy, set POKO_BIND=127.0.0.1 and proxy your domain to this port.
+      - "${POKO_BIND:-0.0.0.0}:${POKO_PORT:-8787}:8787"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
