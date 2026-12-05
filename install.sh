@@ -78,7 +78,7 @@ if port_taken "$POKO_PORT" && ! $DOCKER ps --format '{{.Names}}' | grep -qx poko
 fi
 
 CPUS="$(nproc)"
-MEM_GB="$(awk '/MemTotal/ {printf "%d", $2/1024/1024}' /proc/meminfo)"
+MEM_GB="$(awk '/MemTotal/ {printf "%.0f", $2/1024/1024}' /proc/meminfo)"
 SUGGESTED=$(( CPUS / 4 < MEM_GB / 8 ? CPUS / 4 : MEM_GB / 8 ))
 (( SUGGESTED < 1 )) && SUGGESTED=1
 if (( CPUS < 4 || MEM_GB < 8 )); then
