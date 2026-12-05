@@ -77,13 +77,32 @@ ask POKO_MACHINE_KEY "Machine key from Poko (Settings → Machines)" "" secret
 [[ "$POKO_MACHINE_KEY" == poko_machine.* ]] || die "That isn't a Poko machine key. Copy it from Poko → Settings → Machines (New key makes another)."
 
 port_taken() { (ss -ltnH 2>/dev/null || netstat -ltn 2>/dev/null) | awk '{print $4}' | grep -Eq "[:.]$1\$"; }
-if [[ -z "${POKO_PORT:-}" ]]; then
-  ask POKO_PORT "Port Poko rings this machine on" "8787"
+runner_running() { $DOCKER ps --format '{{.Names}}' | grep -qx poko-runner; }
+valid_port() { [[ "$1" =~ ^[0-9]+$ && "$1" -ge 1 && "$1" -le 65535 ]]; }
+
+if [[ -n "${POKO_PORT:-}" ]]; then
+  valid_port "$POKO_PORT" || die "The port must be a number from 1 to 65535."
+  if port_taken "$POKO_PORT" && ! runner_running; then
+    die "Port $POKO_PORT is already used by something else on this machine. Run again with another port (POKO_PORT=8788 bash install.sh), and use that port in Poko's address."
+  fi
+else
+  # Suggest the first free port from 8787 up; ask again while the answer is taken.
+  SUGGESTED_PORT=8787
+  while port_taken "$SUGGESTED_PORT" && (( SUGGESTED_PORT < 8899 )); do SUGGESTED_PORT=$(( SUGGESTED_PORT + 1 )); done
+  while :; do
+    ask POKO_PORT "Port Poko rings this machine on" "$SUGGESTED_PORT"
+    if ! valid_port "$POKO_PORT"; then
+      warn "The port must be a number from 1 to 65535."
+    elif port_taken "$POKO_PORT"; then
+      warn "Port $POKO_PORT is already used by something else here."
+    else
+      break
+    fi
+    have_tty || die "Set POKO_PORT to a free port and run this again."
+    POKO_PORT=""
+  done
 fi
-[[ "$POKO_PORT" =~ ^[0-9]+$ && "$POKO_PORT" -ge 1 && "$POKO_PORT" -le 65535 ]] || die "The port must be a number from 1 to 65535."
-if port_taken "$POKO_PORT" && ! $DOCKER ps --format '{{.Names}}' | grep -qx poko-runner; then
-  die "Port $POKO_PORT is already used by something else on this machine. Run again with another port (POKO_PORT=8788 bash install.sh), and use that port in Poko's address."
-fi
+[[ "$POKO_PORT" == 8787 ]] || info "Use port $POKO_PORT in this machine's address in Poko (for example 1.2.3.4:$POKO_PORT)."
 
 CPUS="$(nproc)"
 MEM_GB="$(awk '/MemTotal/ {printf "%.0f", $2/1024/1024}' /proc/meminfo)"
